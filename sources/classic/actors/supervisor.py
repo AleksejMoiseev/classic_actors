@@ -11,13 +11,13 @@ from .actor import Actor, Stop
 
 @dataclass
 class AddActor:
-    actor: Actor
+    actors: tuple[Actor, ...]
     future: Future = field(default_factory=Future)
 
 
 @dataclass
 class RemoveActor:
-    actor: Actor
+    actors: tuple[Actor, ...]
     future: Future = field(default_factory=Future)
 
 
@@ -185,34 +185,42 @@ class Supervisor(Actor):
             elif isinstance(result, Actor):
                 self._logger.info('Actor has been revived: %s', result)
 
-    def add(self, actor: Actor):
+    def add(self, *actors: Actor):
         """
-        Добавляет актор в супервизора для отслеживания и запускает его.
+        Добавляет один или несколько акторов в супервизора для отслеживания и запускает их.
 
         Args:
-            actor (Actor): Экземпляр актора.
+            *actors (Actor): Экземпляры акторов для регистрации.
         """
-        task = AddActor(actor)
+        if not actors:
+            raise ValueError('Необходимо добавить хотя бы одного актора')
+
+        task = AddActor(tuple(actors))
         self._inbox.put(task)
         return task.future
 
     def _on_add(self, task: AddActor):
-        self._actors.add(task.actor)
+        for actor in task.actors:
+            self._actors.add(actor)
         task.future.set_result(None)
 
-    def remove(self, actor: Actor):
+    def remove(self, *actors: Actor):
         """
-        Удаляет актор из супервизора для отслеживания.
+        Удаляет одного или несколько акторов из супервизора.
 
         Args:
-            actor (Actor): Экземпляр актора.
+            *actors (Actor): Экземпляры акторов для снятия с регистрации.
         """
-        task = RemoveActor(actor)
+        if not actors:
+            raise ValueError('Необходимо добавить хотя бы одного актора')
+
+        task = RemoveActor(tuple(actors))
         self._inbox.put(task)
         return task.future
 
     def _on_remove(self, task: RemoveActor):
-        self._actors.remove(task.actor)
+        for actor in task.actors:
+            self._actors.remove(actor)
         task.future.set_result(None)
 
     def _excepthook(self, args):
